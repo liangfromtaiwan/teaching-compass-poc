@@ -1,0 +1,367 @@
+
+LLM 分析引擎
+使用 Claude API 進行智能分析和洞察生成
+"""
+import os
+from typing import Dict, Any, List, Optional
+from anthropic import Anthropic
+import json
+
+
+class LLMAnalysisEngine:
+    """LLM 分析引擎"""
+    
+    def __init__(self, api_key: Optional[str] = None):
+        """
+        初始化 LLM 引擎
+        
+        Args:
+            api_key: Anthropic API key（如果不提供，從環境變數讀取）
+        """
+        self.api_key = api_key or os.getenv("ANTHROPIC_API_KEY")
+        if not self.api_key:
+            raise ValueError("必須提供 ANTHROPIC_API_KEY")
+        
+        # 使用最新的 Anthropic SDK 初始化方式
+        try:
+            self.client = Anthropic(api_key=self.a≈pi_key)
+        except Exception as e:
+            print(f"初始化 Anthropic client 失敗: {e}")
+            raise
+        
+        self.model = os.getenv("LLM_MODEL", "claude-3-5-sonnet-20241022")
+        self.max_tokens = int(os.getenv("LLM_MAX_TOKENS", "4096"))
+        self.temperature = float(os.getenv("LLM_TEMPERATURE", "0.0"))
+    
+    def generate_plan_from_question(
+        self,
+        question: str,
+        context: Dict[str, Any]
+    ) -> Dict[str, Any]:
+        """
+        從自然語言問題生成分析計劃
+        
+        Args:
+            question: 教師的問題
+            context: 上下文（班級、學生等）
+        
+        Returns:
+            分析計劃（JSON 格式）
+        """
+        system_prompt = """你是一個教學分析助手，專門幫助老師分析學生的英語對話數據。
+
+你的任務是將老師的自然語言問題轉換為結構化的分析計劃。
+
+分析類型包括：
+- utterance_list: 列出學生的回答
+- error_analysis: 分析常見錯誤
+- usage_check: 檢查特定語法或表達的使用
+- student_profile: 個別學生分析
+- aggregate: 整體統計
+
+請根據老師的問題，生成一個 JSON 格式的分析計劃。
+
+計劃格式：
+{
+  "analysis_type": "類型",
+  "class_ids": ["班級ID"],
+  "user_ids": ["學生ID"] (可選),
+  "utterance_filter": {
+    "agent_utterance_contains": "AI問題文本",
+    "speaker": "user"
+  } (可選),
+  "limit": 數量,
+  "evaluate_quality": true/false
+}
+"""
+        
+        user_message = f"""老師的問題：{question}
+
+可用的上下文：
+- 班級：{context.get('class_id', '未指定')}
+- 學生：{context.get('user_id', '未指定')}
+- AI問題：{context.get('agent_question', '未指定')}
+
+請生成分析計劃（只返回 JSON，不要其他文字）："""
+        
+        try:
+            response = self.client.messages.create(
+                model=self.model,
+                max_tokens=self.max_tokens,
+                temperature=self.temperature,
+                system=system_prompt,
+                messages=[{
+                    "role": "user",
+                    "content": user_message
+                }]
+            )
+            
+            # 提取 JSON
+            content = response.content[0].text
+            # 清理可能的 markdown 代碼塊
+            content = content.replace("```json", "").replace("```", "").strip()
+            
+            plan = json.loads(content)
+            return plan
+            
+        except Exception as e:
+            print(f"生成計劃失敗: {e}")
+            # 返回默認計劃
+            return {
+                "analysis_type": "utterance_list",
+                "class_ids": [context.get("class_id")],
+                "limit": 50
+            }
+    
+    def evaluate_answers(
+        self,
+        question: str,
+        answers: List[Dict[str, Any]]
+    ) -> List[Dict[str, Any]]:
+        """
+        評估學生回答的質量
+        
+        Args:
+            question: AI Agent 的問題
+            answers: 學生回答列表
+        
+        Returns:
+            包含評估結果的回答列表
+        """
+        if not answers:
+            return []
+        
+        # 限制數量以避免超過 token 限制
+        answers_to_eval = answers[:50]
+        
+        system_prompt = """你是英語教學專家，專門評估學生的英語回答。
+
+評估標準：
+- OK: 語法正確，表達清晰，內容完整
+- Almost: 有小錯誤但能理解，或內容不夠完整
+- Needs follow-up: 有嚴重語法錯誤或內容問題
+
+請評估每個學生的回答，並給出簡短評語（一句話）。"""
+        
+        # 構建回答列表
+        answers_text = "\n".join([
+            f"{i+1}. {ans['user_name']}: {ans['utterance']}"
+            for i, ans in enumerate(answers_to_eval)
+        ])
+        
+        user_message = f"""問題：{question}
+
+學生回答：
+{answers_text}
+
+請以 JSON 格式返回評估結果（只返回 JSON，不要其他文字）：
+[
+  {{
+    "index": 1,
+    "evaluation": "OK/Almost/Needs follow-up",
+    "comment": "評語"
+  }},
+  ...
+]
+"""
+        
+        try:
+            response = self.client.messages.create(
+                model=self.model,
+                max_tokens=self.max_tokens,
+                temperature=self.temperature,
+                system=system_prompt,
+                messages=[{
+                    "role": "user",
+                    "content": user_message
+                }]
+            )
+            
+            content = response.content[0].text
+            content = content.replace("```json", "").replace("```", "").strip()
+            
+            evaluations = json.loads(content)
+            
+            # 將評估結果合併到原始答案
+            for i, ans in enumerate(answers_to_eval):
+                if i < len(evaluations):
+                    ans["evaluation"] = evaluations[i].get("evaluation", "Unknown")
+                    ans["comment"] = evaluations[i].get("comment", "")
+            
+            return answers_to_eval
+            
+        except Exception as e:
+            print(f"評估失敗: {e}")
+            # 返回原始答案
+            for ans in answers_to_eval:
+                ans["evaluation"] = "Unknown"
+                ans["comment"] = ""
+            return answers_to_eval
+    
+    def analyze_errors(
+        self,
+        errors: List[Dict[str, Any]]
+    ) -> Dict[str, Any]:
+        """
+        分析錯誤模式並生成洞察
+        
+        Args:
+            errors: 錯誤列表
+        
+        Returns:
+            分析結果
+        """
+        if not errors:
+            return {
+                "summary": "沒有發現錯誤",
+                "top_errors": [],
+                "recommendations": []
+            }
+        
+        # 統計錯誤類型
+        error_types = {}
+        for error in errors:
+            error_type = error.get("error_type", "unknown")
+            if error_type not in error_types:
+                error_types[error_type] = []
+            error_types[error_type].append(error)
+        
+        # 找出最常見的錯誤
+        top_errors = sorted(
+            error_types.items(),
+            key=lambda x: len(x[1]),
+            reverse=True
+        )[:5]
+        
+        system_prompt = """你是英語教學專家，專門分析學生的常見錯誤並提供教學建議。
+
+請分析錯誤模式，並給出：
+1. 簡短總結（2-3句話）
+2. 教學建議（3-5條）
+"""
+        
+        error_summary = "\n".join([
+            f"- {error_type}: {len(errors)} 次"
+            for error_type, errors in top_errors
+        ])
+        
+        user_message = f"""錯誤統計：
+{error_summary}
+
+請提供分析和建議（JSON 格式）：
+{{
+  "summary": "總結",
+  "recommendations": ["建議1", "建議2", ...]
+}}
+"""
+        
+        try:
+            response = self.client.messages.create(
+                model=self.model,
+                max_tokens=2048,
+                temperature=self.temperature,
+                system=system_prompt,
+                messages=[{
+                    "role": "user",
+                    "content": user_message
+                }]
+            )
+            
+            content = response.content[0].text
+            content = content.replace("```json", "").replace("```", "").strip()
+            
+            analysis = json.loads(content)
+            analysis["top_errors"] = [
+                {"type": error_type, "count": len(errors), "examples": errors[:3]}
+                for error_type, errors in top_errors
+            ]
+            
+            return analysis
+            
+        except Exception as e:
+            print(f"錯誤分析失敗: {e}")
+            return {
+                "summary": f"發現 {len(errors)} 個錯誤",
+                "top_errors": [
+                    {"type": error_type, "count": len(errs)}
+                    for error_type, errs in top_errors
+                ],
+                "recommendations": ["需要重點關注常見錯誤"]
+            }
+    
+    def generate_student_profile(
+        self,
+        student_name: str,
+        data: Dict[str, Any]
+    ) -> Dict[str, Any]:
+        """
+        生成學生個人分析報告
+        
+        Args:
+            student_name: 學生姓名
+            data: 學生的對話和錯誤數據
+        
+        Returns:
+            分析報告
+        """
+        system_prompt = """你是英語教學專家，專門為學生生成個性化的學習分析報告。
+
+請根據學生的對話記錄和錯誤分析，提供：
+1. 整體評價
+2. 優勢
+3. 需要改進的地方
+4. 具體建議
+"""
+        
+        # 構建數據摘要
+        total_sessions = data.get("total_sessions", 0)
+        total_errors = data.get("total_errors", 0)
+        common_errors = data.get("common_errors", [])
+        
+        user_message = f"""學生：{student_name}
+
+數據摘要：
+- 對話次數：{total_sessions}
+- 總錯誤數：{total_errors}
+- 常見錯誤：{', '.join([e['error_type'] for e in common_errors[:3]])}
+
+請生成學習分析報告（JSON 格式）：
+{{
+  "overall": "整體評價",
+  "strengths": ["優勢1", "優勢2"],
+  "areas_for_improvement": ["改進點1", "改進點2"],
+  "recommendations": ["建議1", "建議2"]
+}}
+"""
+        
+        try:
+            response = self.client.messages.create(
+                model=self.model,
+                max_tokens=2048,
+                temperature=self.temperature,
+                system=system_prompt,
+                messages=[{
+                    "role": "user",
+                    "content": user_message
+                }]
+            )
+            
+            content = response.content[0].text
+            content = content.replace("```json", "").replace("```", "").strip()
+            
+            profile = json.loads(content)
+            return profile
+            
+        except Exception as e:
+            print(f"生成學生檔案失敗: {e}")
+            return {
+                "overall": f"{student_name} 的學習數據已收集",
+                "strengths": ["積極參與對話"],
+                "areas_for_improvement": ["需要關注文法準確性"],
+                "recommendations": ["持續練習"]
+            }
+
+
+if __name__ == "__main__":
+    # 測試用
+    print("LLM 分析引擎已載入")
