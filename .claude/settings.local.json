@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(curl:*)",
+      "Bash(sqlite3:*)",
+      "Bash(python:*)",
+      "Bash(python3:*)",
+      "Bash(ls:*)",
+      "Bash(pip3 list:*)",
+      "Bash(/Users/liang/Desktop/teaching-compass-poc/venv/bin/python3:*)"
+    ]
+  }
+}
