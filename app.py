@@ -21,6 +21,41 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+# ── ChatGPT API (AI チャット用) ──
+def _call_chatgpt(messages: list) -> str:
+    """調用 ChatGPT API 取得回覆"""
+    api_key = os.getenv("OPENAI_API_KEY")
+    if not api_key:
+        return "OPENAI_API_KEY が設定されていません。.env に OPENAI_API_KEY を追加してください。"
+    try:
+        from openai import OpenAI
+        client = OpenAI(api_key=api_key)
+        # 將 app 的對話格式轉為 OpenAI API 格式
+        api_messages = [
+            {"role": "system", "content": (
+                "あなたは Teaching Compass の AI アシスタントです。"
+                "日本の英語教育・ティーチング分析をサポートします。"
+                "生徒の回答、エラー分析、プロフィール、クラス概要などに関する質問に簡潔に答えてください。"
+            )}
+        ]
+        for msg in messages:
+            role = msg.get("role")
+            content = msg.get("content", "")
+            content_type = msg.get("content_type")
+            if content_type == "page_preview":
+                content = f"[関連ページを表示しました]"
+            if role in ("user", "assistant") and content:
+                api_messages.append({"role": role, "content": content})
+        resp = client.chat.completions.create(
+            model=os.getenv("OPENAI_CHAT_MODEL", "gpt-4o-mini"),
+            messages=api_messages,
+            max_tokens=int(os.getenv("OPENAI_MAX_TOKENS", "1024")),
+            temperature=float(os.getenv("OPENAI_TEMPERATURE", "0.7")),
+        )
+        return resp.choices[0].message.content or ""
+    except Exception as e:
+        return f"エラーが発生しました: {str(e)}"
+
 # ── Page Config ──
 st.set_page_config(
     page_title="Teaching Compass",
@@ -780,6 +815,9 @@ def page_ai_chat():
 
     if send_clicked and user_input:
         st.session_state.ai_chat_messages.append({"role": "user", "content": user_input})
+        with st.spinner("返信を生成中..."):
+            assistant_content = _call_chatgpt(st.session_state.ai_chat_messages)
+        st.session_state.ai_chat_messages.append({"role": "assistant", "content": assistant_content})
         st.rerun()
 
 
