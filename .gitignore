@@ -31,8 +31,6 @@ Thumbs.db
 # Logs
 *.log
 logs/
-<<<<<<< HEAD
-=======
 
 # Node.js / Frontend
 node_modules/
@@ -48,4 +46,3 @@ build/
 # Environment files
 Teaching_compass.env
 .env
->>>>>>> c2a1bd16115af1cea2fabe7402657b25846f1d76
