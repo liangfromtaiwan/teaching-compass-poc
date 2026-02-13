@@ -21,6 +21,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+<<<<<<< HEAD
 # ── ChatGPT API (AI チャット用) ──
 def _call_chatgpt(messages: list) -> str:
     """調用 ChatGPT API 取得回覆"""
@@ -59,6 +60,11 @@ def _call_chatgpt(messages: list) -> str:
 # ── Page Config ──
 st.set_page_config(
     page_title="Teaching Compass",
+=======
+# ── Page Config ──
+st.set_page_config(
+    page_title="teaching-compass-poc-v2",
+>>>>>>> c2a1bd16115af1cea2fabe7402657b25846f1d76
     page_icon="🧭",
     layout="wide",
     initial_sidebar_state="expanded",
@@ -126,7 +132,11 @@ with st.sidebar:
     # Brand
     st.markdown("""
     <div class="sidebar-brand">
+<<<<<<< HEAD
         <span class="brand-name">Teaching Compass</span>
+=======
+        <span class="brand-name">teaching-compass-poc-v2</span>
+>>>>>>> c2a1bd16115af1cea2fabe7402657b25846f1d76
         <div class="brand-tagline">AI ティーチング分析</div>
     </div>
     """, unsafe_allow_html=True)
@@ -172,6 +182,7 @@ with st.sidebar:
                 navigate(page_key)
                 st.rerun()
 
+<<<<<<< HEAD
     # ── Student Selector (for student profile page) ──
     if st.session_state.current_page == "students" and selected_class:
         st.markdown('<div class="sidebar-section-title">生徒</div>', unsafe_allow_html=True)
@@ -185,6 +196,8 @@ with st.sidebar:
             )
             st.session_state.selected_student = student_options[selected_name]
 
+=======
+>>>>>>> c2a1bd16115af1cea2fabe7402657b25846f1d76
     # Footer
     st.markdown("---")
     st.markdown("""
@@ -440,6 +453,7 @@ def page_students():
         st.info("サイドバーからクラスを選択してください。")
         return
 
+<<<<<<< HEAD
     if not st.session_state.selected_student:
         students = session_manager.get_students(st.session_state.selected_class)
         if students:
@@ -447,6 +461,29 @@ def page_students():
         else:
             st.info("生徒が見つかりません。")
             return
+=======
+    students = session_manager.get_students(st.session_state.selected_class)
+    if not students:
+        st.info("生徒が見つかりません。")
+        return
+
+    # 生徒選択（主內容區・「○○ の学習分析」の上に表示）
+    student_names = [s["user_name"] for s in students]
+    name_to_id = {s["user_name"]: s["user_id"] for s in students}
+    current_id = st.session_state.selected_student
+    try:
+        idx = next(i for i, s in enumerate(students) if s["user_id"] == current_id)
+    except StopIteration:
+        idx = 0
+    selected_name = st.selectbox(
+        "生徒を選択",
+        student_names,
+        index=idx,
+        key="main_student_select",
+        label_visibility="visible",
+    )
+    st.session_state.selected_student = name_to_id[selected_name]
+>>>>>>> c2a1bd16115af1cea2fabe7402657b25846f1d76
 
     user_id = st.session_state.selected_student
     class_id = st.session_state.selected_class
@@ -815,9 +852,12 @@ def page_ai_chat():
 
     if send_clicked and user_input:
         st.session_state.ai_chat_messages.append({"role": "user", "content": user_input})
+<<<<<<< HEAD
         with st.spinner("返信を生成中..."):
             assistant_content = _call_chatgpt(st.session_state.ai_chat_messages)
         st.session_state.ai_chat_messages.append({"role": "assistant", "content": assistant_content})
+=======
+>>>>>>> c2a1bd16115af1cea2fabe7402657b25846f1d76
         st.rerun()
 
 

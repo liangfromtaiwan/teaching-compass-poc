@@ -619,8 +619,32 @@ def render_student_profile(profile_data: Dict[str, Any]):
     # よくある誤りテーブル
     if 'common_errors' in profile_data and profile_data['common_errors']:
         st.markdown('<div class="section-header">よくあるエラー類型</div>', unsafe_allow_html=True)
+<<<<<<< HEAD
         error_df = pd.DataFrame(profile_data['common_errors'])
         st.dataframe(error_df, use_container_width=True)
+=======
+        error_name_map = {
+            "tense_error": "時制",
+            "subject_verb_agreement": "主述一致",
+            "article_error": "冠詞",
+            "word_order": "語順",
+        }
+        rows = []
+        for item in profile_data['common_errors']:
+            raw_type = item.get('error_type', '')
+            label = error_name_map.get(raw_type, raw_type.replace('_', ' ').title() if raw_type else 'その他')
+            rows.append({"エラー類型": label, "回数": item.get('count', 0)})
+        error_df = pd.DataFrame(rows)
+        st.dataframe(
+            error_df,
+            use_container_width=True,
+            hide_index=True,
+            column_config={
+                "エラー類型": st.column_config.TextColumn("エラー類型", width="medium"),
+                "回数": st.column_config.NumberColumn("回数", format="%d 回", width="small"),
+            },
+        )
+>>>>>>> c2a1bd16115af1cea2fabe7402657b25846f1d76
 
 
 def render_aggregate_stats(stats_data: Dict[str, Any]):

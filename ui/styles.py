@@ -996,6 +996,36 @@ CUSTOM_CSS = """
     line-height: var(--line-height-5);
 }
 
+<<<<<<< HEAD
+=======
+/* ── Data Tables (Platform style: light header, subtle border, rounded) ── */
+div[data-testid="stDataFrame"] {
+    border: 1px solid var(--colors-slate-4);
+    border-radius: var(--radius-4);
+    overflow: hidden;
+    margin-top: var(--spacing-2);
+    box-shadow: 0 1px 2px var(--overlays-black-alpha-1, rgba(0,0,0,0.05));
+}
+div[data-testid="stDataFrame"] table {
+    margin: 0;
+}
+div[data-testid="stDataFrame"] thead tr th {
+    background: var(--colors-slate-2) !important;
+    color: var(--colors-slate-12) !important;
+    font-weight: var(--font-weight-bold);
+    padding: var(--spacing-2) var(--spacing-3);
+    border-bottom: 1px solid var(--colors-slate-4);
+}
+div[data-testid="stDataFrame"] tbody tr td {
+    padding: var(--spacing-2) var(--spacing-3);
+    border-bottom: 1px solid var(--colors-slate-3);
+    color: var(--colors-slate-11);
+}
+div[data-testid="stDataFrame"] tbody tr:hover td {
+    background: var(--colors-slate-2);
+}
+
+>>>>>>> c2a1bd16115af1cea2fabe7402657b25846f1d76
 /* ── Sidebar (ref: SideMenu_Open — light bg, active dark blue, right-only radius) ── */
 section[data-testid="stSidebar"] {
     background: var(--colors-sand-1);
